@@ -2,7 +2,7 @@
 
 # KoaiHttp
 
-Pure Kotlin/JVM client for **OpenAI-compatible Chat Completions APIs**, built directly on **OkHttp** with full **SSE streaming** support, safe pre-stream retries, and built-in **Kelemetry** observability logging.
+Pure Kotlin/JVM client for **OpenAI-compatible Chat Completions APIs**, built directly on **OkHttp** with full **SSE streaming** support, safe pre-stream retries, and built-in **[Kelemetry](https://github.com/ch8n/kelemetry)** observability logging.
 
 Swap `baseUrl` and `defaultModel` to target **OpenAI**, **OpenRouter**, **Groq**, **Gemini OpenAI-compat**, **Ollama**, **vLLM**, or **LM Studio** with the same lightweight library.
 
@@ -45,7 +45,7 @@ dependencies {
 
 ### GitHub Packages
 
-Requires a GitHub Personal Access Token with `read:packages` scope (`gpr.user` / `gpr.key` in `~/.gradle/gradle.properties`), which also resolves the transitive `io.kelemetry:kelemetry-core` dependency:
+Requires a GitHub Personal Access Token with `read:packages` scope (`gpr.user` / `gpr.key` in `~/.gradle/gradle.properties`), which also resolves the transitive [`io.kelemetry:kelemetry-core`](https://github.com/ch8n/kelemetry) dependency:
 
 ```kotlin
 repositories {
@@ -124,7 +124,7 @@ println(reply.choices.first().message.content)
 
 ---
 
-## What Kelemetry Logs Automatically
+## What [Kelemetry](https://github.com/ch8n/kelemetry) Logs Automatically
 
 Every call through `KoaiHttpClient` / `SafeSseLogInterceptor` emits flat Timber-style events without buffering SSE bodies or leaking `Authorization`:
 
