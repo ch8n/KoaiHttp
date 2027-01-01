@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Streaming Wire Sequence & SSE Frame Anatomy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --obsidian-950: #0E0E0D;
+    --obsidian-900: #161614;
+    --graphite-850: #1E2228;
+    --bone-100: #F2EFE9;
+    --bone-300: #B8B3AA;
+    --bone-400: #A39E94;
+    --bone-500: #8F8A81;
+    --rule-800: #2B2A26;
+    --rule-700: #3E3C36;
+    --steel-400: #7BA4D9;
+    --steel-soft: rgba(123, 164, 217, 0.11);
+    --sage-400: #7FB38A;
+    --sage-soft: rgba(127, 179, 138, 0.11);
+    --amber-400: #D4A359;
+    --amber-soft: rgba(212, 163, 89, 0.11);
+    --coral-400: #D47A6A;
+    --coral-soft: rgba(212, 122, 106, 0.11);
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--obsidian-950);
+    color: var(--bone-100);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .sheet {
+    width: 1400px;
+    background: var(--obsidian-950);
+    padding: 40px 48px 48px;
+    border-top: 2px solid var(--steel-400);
+  }
+
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--rule-800);
+    margin-bottom: 28px;
+  }
+
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--steel-400);
+    margin-bottom: 6px;
+  }
+
+  h1 {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--bone-100);
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--bone-400);
+    max-width: 820px;
+  }
+
+  .meta-right {
+    text-align: right;
+    font-size: 11px;
+    color: var(--bone-500);
+    line-height: 1.7;
+  }
+
+  .meta-right .badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border: 1px solid var(--rule-700);
+    background: var(--obsidian-900);
+    color: var(--bone-300);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--bone-500);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule-800);
+  }
+
+  .panel {
+    background: var(--obsidian-900);
+    border: 1px solid var(--rule-800);
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--bone-100);
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .panel-title .tag {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border: 1px solid var(--rule-700);
+    color: var(--bone-300);
+  }
+
+  .tag-steel { border-color: var(--steel-400) !important; color: var(--steel-400) !important; background: var(--steel-soft); }
+  .tag-sage  { border-color: var(--sage-400) !important;  color: var(--sage-400) !important;  background: var(--sage-soft); }
+  .tag-amber { border-color: var(--amber-400) !important; color: var(--amber-400) !important; background: var(--amber-soft); }
+  .tag-coral { border-color: var(--coral-400) !important; color: var(--coral-400) !important; background: var(--coral-soft); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid-60-40 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; }
+  .grid-40-60 { display: grid; grid-template-columns: 1fr 1.45fr; gap: 20px; }
+  .mt-20 { margin-top: 20px; }
+  .mt-24 { margin-top: 24px; }
+
+  pre.code {
+    background: var(--obsidian-950);
+    border: 1px solid var(--rule-800);
+    padding: 14px 16px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.62;
+    color: var(--bone-300);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .kw { color: var(--steel-400); }
+  .fn { color: var(--bone-100); }
+  .st { color: var(--sage-400); }
+  .cm { color: var(--bone-500); }
+  .ty { color: var(--amber-400); }
+  .er { color: var(--coral-400); }
+
+  table.spec {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+
+  table.spec th {
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--bone-500);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule-700);
+    font-weight: 500;
+  }
+
+  table.spec td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--rule-800);
+    color: var(--bone-300);
+    vertical-align: top;
+  }
+
+  table.spec tr:last-child td { border-bottom: none; }
+  table.spec code { color: var(--bone-100); font-size: 11px; }
+
+  .kv-list { display: flex; flex-direction: column; gap: 8px; }
+  .kv-item {
+    display: flex;
+    gap: 12px;
+    padding: 9px 12px;
+    background: var(--obsidian-950);
+    border: 1px solid var(--rule-800);
+    font-size: 11.5px;
+  }
+  .kv-key { color: var(--steel-400); min-width: 148px; font-weight: 500; flex-shrink: 0; }
+  .kv-val { color: var(--bone-300); }
+
+  .footer-bar {
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule-800);
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--bone-500);
+    letter-spacing: 0.04em;
+  }
+
+  svg text { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <header class="masthead">
+      <div>
+        <div class="kicker">DIAGRAM 02 / 05 &nbsp;·&nbsp; ARCHITECTURE & WIRE</div>
+        <h1>Streaming Wire Sequence & SSE Frame Anatomy</h1>
+        <p class="subtitle">Exact HTTP/1.1 & HTTP/2 byte flow from OkHttp Call enqueue through chunked text/event-stream frames to coroutine cancellation.</p>
+      </div>
+      <div class="meta-right">
+        <div class="badge">Kotlin · OkHttp · SSE</div>
+        <div>OpenAI-Compatible Chat Completions</div>
+        <div>POST /v1/chat/completions</div>
+      </div>
+    </header>
+    
+<div class="section-label">Streaming HTTP Wire Sequence (POST + Server-Sent Events)</div>
+<div class="panel">
+  <svg viewBox="0 0 1264 380" width="100%" height="380" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="s-steel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#7BA4D9"/>
+      </marker>
+      <marker id="s-sage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#7FB38A"/>
+      </marker>
+      <marker id="s-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#D4A359"/>
+      </marker>
+      <marker id="s-coral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#D47A6A"/>
+      </marker>
+    </defs>
+
+    <!-- Lifelines headers -->
+    <rect x="30" y="10" width="190" height="36" fill="#1E2228" stroke="#7BA4D9"/>
+    <text x="125" y="33" text-anchor="middle" fill="#F2EFE9" font-size="11.5" font-weight="600">Kotlin Coroutine Flow</text>
+    <line x1="125" y1="46" x2="125" y2="366" stroke="#2B2A26" stroke-dasharray="4 4"/>
+
+    <rect x="355" y="10" width="190" height="36" fill="#1E2228" stroke="#7BA4D9"/>
+    <text x="450" y="33" text-anchor="middle" fill="#F2EFE9" font-size="11.5" font-weight="600">OkHttp Call / Dispatcher</text>
+    <line x1="450" y1="46" x2="450" y2="366" stroke="#2B2A26" stroke-dasharray="4 4"/>
+
+    <rect x="690" y="10" width="190" height="36" fill="#161614" stroke="#3E3C36"/>
+    <text x="785" y="33" text-anchor="middle" fill="#F2EFE9" font-size="11.5" font-weight="600">TCP / TLS 1.3 Socket</text>
+    <line x1="785" y1="46" x2="785" y2="366" stroke="#2B2A26" stroke-dasharray="4 4"/>
+
+    <rect x="1024" y="10" width="210" height="36" fill="#161614" stroke="#7FB38A"/>
+    <text x="1129" y="33" text-anchor="middle" fill="#F2EFE9" font-size="11.5" font-weight="600">LLM API (/v1/chat/completions)</text>
+    <line x1="1129" y1="46" x2="1129" y2="366" stroke="#2B2A26" stroke-dasharray="4 4"/>
+
+    <!-- Step 1 -->
+    <text x="16" y="79" fill="#8F8A81" font-size="10">01</text>
+    <line x1="125" y1="75" x2="444" y2="75" stroke="#7BA4D9" stroke-width="1.5" marker-end="url(#s-steel)"/>
+    <text x="285" y="68" text-anchor="middle" fill="#B8B3AA" font-size="10.5">client.newCall(req).enqueue(cb)</text>
+
+    <!-- Step 2 -->
+    <text x="16" y="111" fill="#8F8A81" font-size="10">02</text>
+    <line x1="450" y1="107" x2="779" y2="107" stroke="#7BA4D9" stroke-width="1.5" marker-end="url(#s-steel)"/>
+    <text x="615" y="100" text-anchor="middle" fill="#B8B3AA" font-size="10.5">Reuse pooled socket or DNS + TCP + TLS handshake</text>
+
+    <!-- Step 3 -->
+    <text x="16" y="143" fill="#8F8A81" font-size="10">03</text>
+    <line x1="450" y1="139" x2="1123" y2="139" stroke="#7BA4D9" stroke-width="1.5" marker-end="url(#s-steel)"/>
+    <text x="790" y="132" text-anchor="middle" fill="#7BA4D9" font-size="10.5">POST /v1/chat/completions  (Authorization: Bearer, Accept: text/event-stream, stream: true)</text>
+
+    <!-- Step 4 -->
+    <text x="16" y="177" fill="#8F8A81" font-size="10">04</text>
+    <line x1="1129" y1="173" x2="456" y2="173" stroke="#7FB38A" stroke-width="1.5" marker-end="url(#s-sage)"/>
+    <text x="790" y="166" text-anchor="middle" fill="#7FB38A" font-size="10.5">HTTP 200 OK   Content-Type: text/event-stream; charset=utf-8</text>
+
+    <!-- Loop band -->
+    <rect x="64" y="191" width="1130" height="82" fill="rgba(127, 179, 138, 0.05)" stroke="#3E3C36" stroke-dasharray="4 3"/>
+    <rect x="64" y="191" width="118" height="19" fill="#1E2228" stroke="#3E3C36"/>
+    <text x="74" y="204" fill="#7FB38A" font-size="9.5" font-weight="600">SSE STREAM LOOP</text>
+
+    <text x="16" y="226" fill="#8F8A81" font-size="10">05</text>
+    <line x1="1129" y1="222" x2="456" y2="222" stroke="#7FB38A" stroke-width="1.5" marker-end="url(#s-sage)"/>
+    <text x="790" y="215" text-anchor="middle" fill="#B8B3AA" font-size="10.5">data: {"choices":[{"delta":{"content":"Hello"}}]}
+
+   (keep-alive ": OPENROUTER" ignored)</text>
+
+    <text x="16" y="256" fill="#8F8A81" font-size="10">06</text>
+    <line x1="450" y1="252" x2="131" y2="252" stroke="#7FB38A" stroke-width="1.5" marker-end="url(#s-sage)"/>
+    <text x="290" y="245" text-anchor="middle" fill="#7FB38A" font-size="10.5">trySend(StreamEvent.Delta("Hello"))</text>
+
+    <!-- Step 7 -->
+    <text x="16" y="301" fill="#8F8A81" font-size="10">07</text>
+    <line x1="1129" y1="297" x2="456" y2="297" stroke="#D4A359" stroke-width="1.5" marker-end="url(#s-amber)"/>
+    <text x="790" y="290" text-anchor="middle" fill="#D4A359" font-size="10.5">data: {"choices":[{"finish_reason":"stop"}], "usage":{...}}
+
+   -&gt;   data: [DONE]
+
+</text>
+
+    <!-- Step 8 -->
+    <text x="16" y="331" fill="#8F8A81" font-size="10">08</text>
+    <line x1="450" y1="327" x2="131" y2="327" stroke="#D4A359" stroke-width="1.5" marker-end="url(#s-amber)"/>
+    <text x="290" y="320" text-anchor="middle" fill="#B8B3AA" font-size="10.5">response.close()  +  close()</text>
+
+    <!-- Step 9 (alt cancel) -->
+    <text x="16" y="359" fill="#8F8A81" font-size="10">09</text>
+    <line x1="125" y1="355" x2="779" y2="355" stroke="#D47A6A" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#s-coral)"/>
+    <text x="455" y="349" text-anchor="middle" fill="#D47A6A" font-size="10">If user clicks Stop: coroutine cancelled -&gt; awaitClose { call.cancel() } -&gt; TCP FIN / H2 RST_STREAM</text>
+  </svg>
+</div>
+
+<div class="grid-2 mt-20">
+  <div class="panel">
+    <div class="panel-title">Raw HTTP Request Anatomy <span class="tag tag-steel">Outbound</span></div>
+    <pre class="code"><span class="kw">POST</span> /v1/chat/completions HTTP/1.1
+<span class="ty">Host:</span> api.openai.com
+<span class="ty">Authorization:</span> Bearer sk-proj-••••••••
+<span class="ty">Content-Type:</span> application/json
+<span class="ty">Accept:</span> text/event-stream
+<span class="ty">Cache-Control:</span> no-cache
+<span class="ty">Connection:</span> keep-alive
+
+{
+  <span class="st">"model"</span>: <span class="st">"gpt-4o-mini"</span>,
+  <span class="st">"stream"</span>: <span class="kw">true</span>,
+  <span class="st">"stream_options"</span>: { <span class="st">"include_usage"</span>: <span class="kw">true</span> },
+  <span class="st">"messages"</span>: [
+    { <span class="st">"role"</span>: <span class="st">"system"</span>, <span class="st">"content"</span>: <span class="st">"Be concise."</span> },
+    { <span class="st">"role"</span>: <span class="st">"user"</span>,   <span class="st">"content"</span>: <span class="st">"Explain OkHttp SSE."</span> }
+  ]
+}</pre>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Raw SSE Response Frames <span class="tag tag-sage">Inbound Chunks</span></div>
+    <pre class="code"><span class="cm">// Headers arrive once; body stays open until [DONE]</span>
+HTTP/1.1 <span class="st">200 OK</span>
+<span class="ty">Content-Type:</span> text/event-stream; charset=utf-8
+<span class="ty">Transfer-Encoding:</span> chunked
+
+<span class="cm">: openrouter keep-alive comment (ignore lines starting with ':')</span>
+
+<span class="kw">data:</span> {<span class="st">"id"</span>:<span class="st">"chatcmpl-1"</span>,<span class="st">"choices"</span>:[{<span class="st">"index"</span>:0,<span class="st">"delta"</span>:{<span class="st">"role"</span>:<span class="st">"assistant"</span>}}]}
+
+<span class="kw">data:</span> {<span class="st">"id"</span>:<span class="st">"chatcmpl-1"</span>,<span class="st">"choices"</span>:[{<span class="st">"index"</span>:0,<span class="st">"delta"</span>:{<span class="st">"content"</span>:<span class="st">"OkHttp "</span>}}]}
+
+<span class="kw">data:</span> {<span class="st">"id"</span>:<span class="st">"chatcmpl-1"</span>,<span class="st">"choices"</span>:[{<span class="st">"index"</span>:0,<span class="st">"delta"</span>:{<span class="st">"content"</span>:<span class="st">"streams!"</span>}}]}
+
+<span class="kw">data:</span> {<span class="st">"id"</span>:<span class="st">"chatcmpl-1"</span>,<span class="st">"choices"</span>:[{<span class="st">"finish_reason"</span>:<span class="st">"stop"</span>}],<span class="st">"usage"</span>:{<span class="st">"total_tokens"</span>:42}}
+
+<span class="ty">data: [DONE]</span></pre>
+  </div>
+</div>
+
+<div class="panel mt-20">
+  <div class="panel-title">SSE Wire Rules Every Kotlin Engineer Should Know <span class="tag">RFC / WHATWG</span></div>
+  <table class="spec">
+    <thead><tr><th>Rule</th><th>Why It Matters</th><th>OkHttp Handling</th></tr></thead>
+    <tbody>
+      <tr><td><code>UTF-8</code> line framing</td><td>Multi-byte emojis/CJK can split across TCP packets</td><td>Always use <code>source.readUtf8Line()</code>, never raw byte slicing</td></tr>
+      <tr><td>Blank line <code>\n\n</code> delimiter</td><td>Separates events; one event may span multiple <code>data:</code> lines</td><td>Join multi-line <code>data:</code> with <code>\n</code>, dispatch on empty line</td></tr>
+      <tr><td>Comment lines (<code>: ...</code>)</td><td>Providers send heartbeats so NAT/proxies don't kill idle streams</td><td>Ignore lines starting with <code>:</code>; do not pass to JSON parser</td></tr>
+      <tr><td><code>data: [DONE]</code> sentinel</td><td>OpenAI convention for end-of-stream (not valid JSON!)</td><td>Check <code>payload == "[DONE]"</code> before calling <code>decodeFromString</code></td></tr>
+      <tr><td><code>Accept-Encoding: identity</code></td><td>Some proxies buffer gzipped SSE bodies until full chunk fills</td><td>Set <code>Accept-Encoding: identity</code> or disable transparent gzip if tokens stall</td></tr>
+    </tbody>
+  </table>
+</div>
+
+    <footer class="footer-bar">
+      <span>OKHTTP AI NETWORKING BLUEPRINT</span>
+      <span>agent-from-scratch/KoaiHttp · src/main/kotlin/io/koaihttp/SseLineParser.kt</span>
+    </footer>
+  </div>
+</body>
+</html>

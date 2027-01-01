@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>End-to-End Architecture & HTTP Wiring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --obsidian-950: #0E0E0D;
+    --obsidian-900: #161614;
+    --graphite-850: #1E2228;
+    --bone-100: #F2EFE9;
+    --bone-300: #B8B3AA;
+    --bone-400: #A39E94;
+    --bone-500: #8F8A81;
+    --rule-800: #2B2A26;
+    --rule-700: #3E3C36;
+    --steel-400: #7BA4D9;
+    --steel-soft: rgba(123, 164, 217, 0.11);
+    --sage-400: #7FB38A;
+    --sage-soft: rgba(127, 179, 138, 0.11);
+    --amber-400: #D4A359;
+    --amber-soft: rgba(212, 163, 89, 0.11);
+    --coral-400: #D47A6A;
+    --coral-soft: rgba(212, 122, 106, 0.11);
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--obsidian-950);
+    color: var(--bone-100);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .sheet {
+    width: 1400px;
+    background: var(--obsidian-950);
+    padding: 40px 48px 48px;
+    border-top: 2px solid var(--steel-400);
+  }
+
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--rule-800);
+    margin-bottom: 28px;
+  }
+
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--steel-400);
+    margin-bottom: 6px;
+  }
+
+  h1 {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--bone-100);
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--bone-400);
+    max-width: 820px;
+  }
+
+  .meta-right {
+    text-align: right;
+    font-size: 11px;
+    color: var(--bone-500);
+    line-height: 1.7;
+  }
+
+  .meta-right .badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border: 1px solid var(--rule-700);
+    background: var(--obsidian-900);
+    color: var(--bone-300);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--bone-500);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule-800);
+  }
+
+  .panel {
+    background: var(--obsidian-900);
+    border: 1px solid var(--rule-800);
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--bone-100);
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .panel-title .tag {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border: 1px solid var(--rule-700);
+    color: var(--bone-300);
+  }
+
+  .tag-steel { border-color: var(--steel-400) !important; color: var(--steel-400) !important; background: var(--steel-soft); }
+  .tag-sage  { border-color: var(--sage-400) !important;  color: var(--sage-400) !important;  background: var(--sage-soft); }
+  .tag-amber { border-color: var(--amber-400) !important; color: var(--amber-400) !important; background: var(--amber-soft); }
+  .tag-coral { border-color: var(--coral-400) !important; color: var(--coral-400) !important; background: var(--coral-soft); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid-60-40 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; }
+  .grid-40-60 { display: grid; grid-template-columns: 1fr 1.45fr; gap: 20px; }
+  .mt-20 { margin-top: 20px; }
+  .mt-24 { margin-top: 24px; }
+
+  pre.code {
+    background: var(--obsidian-950);
+    border: 1px solid var(--rule-800);
+    padding: 14px 16px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.62;
+    color: var(--bone-300);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .kw { color: var(--steel-400); }
+  .fn { color: var(--bone-100); }
+  .st { color: var(--sage-400); }
+  .cm { color: var(--bone-500); }
+  .ty { color: var(--amber-400); }
+  .er { color: var(--coral-400); }
+
+  table.spec {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+
+  table.spec th {
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--bone-500);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule-700);
+    font-weight: 500;
+  }
+
+  table.spec td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--rule-800);
+    color: var(--bone-300);
+    vertical-align: top;
+  }
+
+  table.spec tr:last-child td { border-bottom: none; }
+  table.spec code { color: var(--bone-100); font-size: 11px; }
+
+  .kv-list { display: flex; flex-direction: column; gap: 8px; }
+  .kv-item {
+    display: flex;
+    gap: 12px;
+    padding: 9px 12px;
+    background: var(--obsidian-950);
+    border: 1px solid var(--rule-800);
+    font-size: 11.5px;
+  }
+  .kv-key { color: var(--steel-400); min-width: 148px; font-weight: 500; flex-shrink: 0; }
+  .kv-val { color: var(--bone-300); }
+
+  .footer-bar {
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule-800);
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--bone-500);
+    letter-spacing: 0.04em;
+  }
+
+  svg text { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <header class="masthead">
+      <div>
+        <div class="kicker">DIAGRAM 01 / 05 &nbsp;·&nbsp; ARCHITECTURE & WIRE</div>
+        <h1>End-to-End Architecture & HTTP Wiring</h1>
+        <p class="subtitle">Complete Kotlin networking stack connecting coroutine Flow callers to any OpenAI-compatible streaming endpoint via OkHttp.</p>
+      </div>
+      <div class="meta-right">
+        <div class="badge">Kotlin · OkHttp · SSE</div>
+        <div>OpenAI-Compatible Chat Completions</div>
+        <div>POST /v1/chat/completions</div>
+      </div>
+    </header>
+    
+<div class="section-label">System Layering &amp; Data Flow</div>
+<div class="panel">
+  <svg viewBox="0 0 1264 316" width="100%" height="316" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-steel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#7BA4D9"/>
+      </marker>
+      <marker id="arr-sage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#7FB38A"/>
+      </marker>
+      <marker id="arr-bone" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#8F8A81"/>
+      </marker>
+    </defs>
+
+    <!-- Background zone labels -->
+    <rect x="8" y="10" width="212" height="296" fill="#0E0E0D" stroke="#2B2A26" stroke-dasharray="4 3"/>
+    <text x="20" y="30" fill="#8F8A81" font-size="10" letter-spacing="1.2">1. APP / COROUTINE LAYER</text>
+
+    <rect x="240" y="10" width="240" height="296" fill="#0E0E0D" stroke="#2B2A26" stroke-dasharray="4 3"/>
+    <text x="252" y="30" fill="#8F8A81" font-size="10" letter-spacing="1.2">2. AI CLIENT ADAPTER</text>
+
+    <rect x="500" y="10" width="490" height="296" fill="#0E0E0D" stroke="#3E3C36" stroke-dasharray="4 3"/>
+    <text x="512" y="30" fill="#7BA4D9" font-size="10" letter-spacing="1.2">3. OKHTTP TRANSPORT &amp; SSE WIRE ENGINE</text>
+
+    <rect x="1010" y="10" width="246" height="296" fill="#0E0E0D" stroke="#2B2A26" stroke-dasharray="4 3"/>
+    <text x="1022" y="30" fill="#8F8A81" font-size="10" letter-spacing="1.2">4. OPENAI-COMPAT SERVER</text>
+
+    <!-- Layer 1 boxes -->
+    <rect x="24" y="54" width="180" height="76" fill="#161614" stroke="#7BA4D9" stroke-width="1.2"/>
+    <text x="38" y="79" fill="#F2EFE9" font-size="12" font-weight="600">Caller / ViewModel</text>
+    <text x="38" y="97" fill="#A39E94" font-size="10">viewModelScope.launch</text>
+    <text x="38" y="113" fill="#7FB38A" font-size="10">.collect { event -&gt; }</text>
+
+    <rect x="24" y="198" width="180" height="80" fill="#161614" stroke="#3E3C36"/>
+    <text x="38" y="222" fill="#F2EFE9" font-size="12" font-weight="600">Cancel / Lifecycle</text>
+    <text x="38" y="240" fill="#A39E94" font-size="10">job.cancel() propagates</text>
+    <text x="38" y="256" fill="#D47A6A" font-size="10">awaitClose { call.cancel() }</text>
+
+    <!-- Layer 2 boxes -->
+    <rect x="256" y="54" width="208" height="82" fill="#161614" stroke="#3E3C36"/>
+    <text x="270" y="78" fill="#F2EFE9" font-size="12" font-weight="600">AiRequestBuilder</text>
+    <text x="270" y="96" fill="#A39E94" font-size="10">model, messages, tools</text>
+    <text x="270" y="112" fill="#7BA4D9" font-size="10">stream = true, json</text>
+    <text x="270" y="126" fill="#8F8A81" font-size="9.5">POST {baseUrl}/chat/completions</text>
+
+    <rect x="256" y="192" width="208" height="86" fill="#161614" stroke="#7FB38A" stroke-width="1.2"/>
+    <text x="270" y="216" fill="#F2EFE9" font-size="12" font-weight="600">SseChunkMapper</text>
+    <text x="270" y="234" fill="#A39E94" font-size="10">kotlinx.serialization</text>
+    <text x="270" y="250" fill="#7FB38A" font-size="10">ignoreUnknownKeys = true</text>
+    <text x="270" y="266" fill="#8F8A81" font-size="9.5">JSON -&gt; Flow&lt;StreamEvent&gt;</text>
+
+    <!-- Layer 3 boxes -->
+    <rect x="518" y="54" width="212" height="92" fill="#1E2228" stroke="#7BA4D9"/>
+    <text x="532" y="78" fill="#F2EFE9" font-size="12" font-weight="600">OkHttpClient (Singleton)</text>
+    <text x="532" y="96" fill="#B8B3AA" font-size="10">• AuthHeaderInterceptor</text>
+    <text x="532" y="111" fill="#B8B3AA" font-size="10">• RequestId / TraceHeader</text>
+    <text x="532" y="126" fill="#D4A359" font-size="10">• SafeLog (HEADERS only)</text>
+    <text x="532" y="140" fill="#8F8A81" font-size="9">readTimeout=0 / 60s gap</text>
+
+    <rect x="758" y="54" width="212" height="92" fill="#161614" stroke="#3E3C36"/>
+    <text x="772" y="78" fill="#F2EFE9" font-size="12" font-weight="600">Connection &amp; Socket</text>
+    <text x="772" y="96" fill="#B8B3AA" font-size="10">• Dispatcher (async pool)</text>
+    <text x="772" y="111" fill="#B8B3AA" font-size="10">• ConnectionPool (keep-alive)</text>
+    <text x="772" y="126" fill="#B8B3AA" font-size="10">• TLS 1.3 + HTTP/2 / 1.1</text>
+    <text x="772" y="140" fill="#8F8A81" font-size="9">DNS + Socket + Proxy</text>
+
+    <rect x="518" y="192" width="452" height="86" fill="#161614" stroke="#7FB38A"/>
+    <text x="532" y="216" fill="#F2EFE9" font-size="12" font-weight="600">Streaming Response Reader  (response.body.source())</text>
+    <text x="532" y="235" fill="#B8B3AA" font-size="10">while (!source.exhausted() &amp;&amp; isActive)  -&gt;  readUtf8Line()</text>
+    <rect x="532" y="246" width="132" height="22" fill="#0E0E0D" stroke="#2B2A26"/>
+    <text x="542" y="261" fill="#7FB38A" font-size="9.5">data: {delta}</text>
+    <rect x="676" y="246" width="128" height="22" fill="#0E0E0D" stroke="#2B2A26"/>
+    <text x="686" y="261" fill="#8F8A81" font-size="9.5">: keep-alive</text>
+    <rect x="816" y="246" width="136" height="22" fill="#0E0E0D" stroke="#D4A359"/>
+    <text x="828" y="261" fill="#D4A359" font-size="9.5">data: [DONE]</text>
+
+    <!-- Layer 4 boxes -->
+    <rect x="1028" y="54" width="210" height="224" fill="#161614" stroke="#3E3C36"/>
+    <text x="1042" y="79" fill="#F2EFE9" font-size="12" font-weight="600">Any OpenAI-Compat API</text>
+    <text x="1042" y="96" fill="#8F8A81" font-size="9.5">Same contract, swap baseUrl</text>
+    <line x1="1042" y1="108" x2="1224" y2="108" stroke="#2B2A26"/>
+    <text x="1042" y="128" fill="#B8B3AA" font-size="10.5">• OpenAI   api.openai.com/v1</text>
+    <text x="1042" y="148" fill="#B8B3AA" font-size="10.5">• OpenRouter openrouter.ai/api</text>
+    <text x="1042" y="168" fill="#B8B3AA" font-size="10.5">• Groq     api.groq.com/openai</text>
+    <text x="1042" y="188" fill="#B8B3AA" font-size="10.5">• Gemini   .../v1beta/openai</text>
+    <text x="1042" y="208" fill="#B8B3AA" font-size="10.5">• Ollama   localhost:11434/v1</text>
+    <text x="1042" y="228" fill="#B8B3AA" font-size="10.5">• vLLM     host:8000/v1</text>
+    <text x="1042" y="248" fill="#B8B3AA" font-size="10.5">• LMStudio localhost:1234/v1</text>
+    <text x="1042" y="266" fill="#7FB38A" font-size="9.5">Header: text/event-stream</text>
+
+    <!-- Forward Request Arrows (Steel Blue) -->
+    <line x1="204" y1="92" x2="254" y2="92" stroke="#7BA4D9" stroke-width="1.5" marker-end="url(#arr-steel)"/>
+    <text x="208" y="84" fill="#7BA4D9" font-size="9">prompt</text>
+
+    <line x1="464" y1="92" x2="516" y2="92" stroke="#7BA4D9" stroke-width="1.5" marker-end="url(#arr-steel)"/>
+    <text x="469" y="84" fill="#7BA4D9" font-size="9">Request</text>
+
+    <line x1="730" y1="98" x2="756" y2="98" stroke="#7BA4D9" stroke-width="1.5" marker-end="url(#arr-steel)"/>
+
+    <line x1="970" y1="98" x2="1026" y2="98" stroke="#7BA4D9" stroke-width="1.5" marker-end="url(#arr-steel)"/>
+    <text x="974" y="89" fill="#7BA4D9" font-size="9">HTTPS</text>
+
+    <!-- Streaming Response Arrows (Sage Green) -->
+    <line x1="1028" y1="234" x2="972" y2="234" stroke="#7FB38A" stroke-width="1.5" marker-end="url(#arr-sage)"/>
+    <text x="975" y="225" fill="#7FB38A" font-size="9">SSE</text>
+
+    <line x1="518" y1="234" x2="466" y2="234" stroke="#7FB38A" stroke-width="1.5" marker-end="url(#arr-sage)"/>
+    <text x="470" y="225" fill="#7FB38A" font-size="9">JSON</text>
+
+    <!-- Callback to Caller -->
+    <path d="M 360 192 L 360 164 L 114 164 L 114 132" fill="none" stroke="#7FB38A" stroke-width="1.5" marker-end="url(#arr-sage)"/>
+    <text x="172" y="158" fill="#7FB38A" font-size="9.5">emit(StreamEvent.Delta(token))</text>
+
+    <!-- Cancel path -->
+    <path d="M 204 268 L 230 268 L 230 292 L 744 292 L 744 280" fill="none" stroke="#8F8A81" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr-bone)"/>
+    <text x="448" y="288" fill="#8F8A81" font-size="9">closes TCP stream immediately on Flow cancel</text>
+  </svg>
+</div>
+
+<div class="grid-3 mt-20">
+  <div class="panel">
+    <div class="panel-title">Minimal Gradle Dependencies <span class="tag tag-steel">build.gradle.kts</span></div>
+    <pre class="code"><span class="fn">dependencies</span> {
+  <span class="cm">// Core HTTP + TLS + HTTP/2</span>
+  <span class="fn">implementation</span>(<span class="st">"com.squareup.okhttp3:okhttp:4.12.0"</span>)
+
+  <span class="cm">// Optional: only if using EventSources</span>
+  <span class="cm">// implementation("com.squareup.okhttp3:okhttp-sse:4.12.0")</span>
+
+  <span class="cm">// Fast zero-reflection JSON</span>
+  <span class="fn">implementation</span>(<span class="st">"org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3"</span>)
+
+  <span class="cm">// Flow / callbackFlow / Dispatchers.IO</span>
+  <span class="fn">implementation</span>(<span class="st">"org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0"</span>)
+}</pre>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Recommended Package Layout <span class="tag">Kotlin</span></div>
+    <pre class="code">src/main/kotlin/ai/
+├── network/
+│   ├── <span class="ty">KoaiHttpConfig</span>.kt            <span class="cm">// baseUrl, apiKey, model</span>
+│   ├── <span class="ty">KoaiHttpFactory</span>.kt        <span class="cm">// singleton OkHttpClient</span>
+│   ├── <span class="ty">AuthInterceptor</span>.kt     <span class="cm">// Bearer + extraHeaders</span>
+│   ├── <span class="ty">RequestIdInterceptor</span>.kt<span class="cm">// X-Request-Id tracing</span>
+│   ├── <span class="ty">SafeSseLogInterceptor</span>.kt<span class="cm">// TTFB log, no SSE body</span>
+│   ├── <span class="ty">OpenAiDtos</span>.kt          <span class="cm">// @Serializable req/res</span>
+│   ├── <span class="ty">StreamEvent</span>.kt         <span class="cm">// StreamEvent + KoaiHttpException</span>
+│   ├── <span class="ty">SseLineParser</span>.kt       <span class="cm">// SSE frame state machine</span>
+│   └── <span class="ty">KoaiHttpClient</span>.kt        <span class="cm">// chat() &amp; streamChat()</span>
+└── playground/
+    └── <span class="ty">PlaygroundMain</span>.kt      <span class="cm">// --mock &amp; live CLI runner</span></pre>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">OpenAI-Compat Config Contract <span class="tag tag-sage">Single Interface</span></div>
+    <div class="kv-list">
+      <div class="kv-item"><span class="kv-key">baseUrl</span><span class="kv-val">Normalized without trailing slash (e.g. <code>.../v1</code>)</span></div>
+      <div class="kv-item"><span class="kv-key">apiKey</span><span class="kv-val">Optional for local Ollama / LM Studio</span></div>
+      <div class="kv-item"><span class="kv-key">defaultModel</span><span class="kv-val"><code>gpt-4o-mini</code>, <code>llama3.1</code>, etc.</span></div>
+      <div class="kv-item"><span class="kv-key">extraHeaders</span><span class="kv-val">e.g. OpenRouter <code>HTTP-Referer</code>, <code>X-Title</code></span></div>
+      <div class="kv-item"><span class="kv-key">readTimeout</span><span class="kv-val"><code>0s</code> total or <code>60s</code> per-chunk idle</span></div>
+    </div>
+  </div>
+</div>
+
+    <footer class="footer-bar">
+      <span>OKHTTP AI NETWORKING BLUEPRINT</span>
+      <span>agent-from-scratch/KoaiHttp · system-design-canvas/</span>
+    </footer>
+  </div>
+</body>
+</html>

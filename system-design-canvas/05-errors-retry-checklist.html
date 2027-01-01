@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Error Handling, Retry Gate & Production Rules</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --obsidian-950: #0E0E0D;
+    --obsidian-900: #161614;
+    --graphite-850: #1E2228;
+    --bone-100: #F2EFE9;
+    --bone-300: #B8B3AA;
+    --bone-400: #A39E94;
+    --bone-500: #8F8A81;
+    --rule-800: #2B2A26;
+    --rule-700: #3E3C36;
+    --steel-400: #7BA4D9;
+    --steel-soft: rgba(123, 164, 217, 0.11);
+    --sage-400: #7FB38A;
+    --sage-soft: rgba(127, 179, 138, 0.11);
+    --amber-400: #D4A359;
+    --amber-soft: rgba(212, 163, 89, 0.11);
+    --coral-400: #D47A6A;
+    --coral-soft: rgba(212, 122, 106, 0.11);
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--obsidian-950);
+    color: var(--bone-100);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .sheet {
+    width: 1400px;
+    background: var(--obsidian-950);
+    padding: 40px 48px 48px;
+    border-top: 2px solid var(--steel-400);
+  }
+
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--rule-800);
+    margin-bottom: 28px;
+  }
+
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--steel-400);
+    margin-bottom: 6px;
+  }
+
+  h1 {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--bone-100);
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--bone-400);
+    max-width: 820px;
+  }
+
+  .meta-right {
+    text-align: right;
+    font-size: 11px;
+    color: var(--bone-500);
+    line-height: 1.7;
+  }
+
+  .meta-right .badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border: 1px solid var(--rule-700);
+    background: var(--obsidian-900);
+    color: var(--bone-300);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--bone-500);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule-800);
+  }
+
+  .panel {
+    background: var(--obsidian-900);
+    border: 1px solid var(--rule-800);
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--bone-100);
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .panel-title .tag {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border: 1px solid var(--rule-700);
+    color: var(--bone-300);
+  }
+
+  .tag-steel { border-color: var(--steel-400) !important; color: var(--steel-400) !important; background: var(--steel-soft); }
+  .tag-sage  { border-color: var(--sage-400) !important;  color: var(--sage-400) !important;  background: var(--sage-soft); }
+  .tag-amber { border-color: var(--amber-400) !important; color: var(--amber-400) !important; background: var(--amber-soft); }
+  .tag-coral { border-color: var(--coral-400) !important; color: var(--coral-400) !important; background: var(--coral-soft); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid-60-40 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; }
+  .grid-40-60 { display: grid; grid-template-columns: 1fr 1.45fr; gap: 20px; }
+  .mt-20 { margin-top: 20px; }
+  .mt-24 { margin-top: 24px; }
+
+  pre.code {
+    background: var(--obsidian-950);
+    border: 1px solid var(--rule-800);
+    padding: 14px 16px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.62;
+    color: var(--bone-300);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .kw { color: var(--steel-400); }
+  .fn { color: var(--bone-100); }
+  .st { color: var(--sage-400); }
+  .cm { color: var(--bone-500); }
+  .ty { color: var(--amber-400); }
+  .er { color: var(--coral-400); }
+
+  table.spec {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+
+  table.spec th {
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--bone-500);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule-700);
+    font-weight: 500;
+  }
+
+  table.spec td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--rule-800);
+    color: var(--bone-300);
+    vertical-align: top;
+  }
+
+  table.spec tr:last-child td { border-bottom: none; }
+  table.spec code { color: var(--bone-100); font-size: 11px; }
+
+  .kv-list { display: flex; flex-direction: column; gap: 8px; }
+  .kv-item {
+    display: flex;
+    gap: 12px;
+    padding: 9px 12px;
+    background: var(--obsidian-950);
+    border: 1px solid var(--rule-800);
+    font-size: 11.5px;
+  }
+  .kv-key { color: var(--steel-400); min-width: 148px; font-weight: 500; flex-shrink: 0; }
+  .kv-val { color: var(--bone-300); }
+
+  .footer-bar {
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule-800);
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--bone-500);
+    letter-spacing: 0.04em;
+  }
+
+  svg text { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <header class="masthead">
+      <div>
+        <div class="kicker">DIAGRAM 05 / 05 &nbsp;·&nbsp; RELIABILITY</div>
+        <h1>Error Handling, Retry Gate & Production Rules</h1>
+        <p class="subtitle">Pre-stream vs mid-stream retry policy, typed Kotlin StreamEvent/KoaiHttpException hierarchy, and leak-free lifecycle rules.</p>
+      </div>
+      <div class="meta-right">
+        <div class="badge">Kotlin · OkHttp · SSE</div>
+        <div>OpenAI-Compatible Chat Completions</div>
+        <div>POST /v1/chat/completions</div>
+      </div>
+    </header>
+    
+<div class="section-label">Failure &amp; Retry Decision Flow</div>
+<div class="panel">
+  <svg viewBox="0 0 1264 218" width="100%" height="218" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="e-steel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#7BA4D9"/>
+      </marker>
+      <marker id="e-sage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#7FB38A"/>
+      </marker>
+      <marker id="e-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#D4A359"/>
+      </marker>
+      <marker id="e-coral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#D47A6A"/>
+      </marker>
+    </defs>
+
+    <!-- Root node -->
+    <rect x="20" y="76" width="174" height="62" fill="#1E2228" stroke="#7BA4D9"/>
+    <text x="107" y="102" text-anchor="middle" fill="#F2EFE9" font-size="11.5" font-weight="600">HTTP Response / Error</text>
+    <text x="107" y="121" text-anchor="middle" fill="#A39E94" font-size="9.5">before first token?</text>
+
+    <!-- Branches -->
+    <rect x="276" y="14" width="234" height="44" fill="#161614" stroke="#7FB38A"/>
+    <text x="292" y="33" fill="#7FB38A" font-size="11" font-weight="600">200 OK (text/event-stream)</text>
+    <text x="292" y="49" fill="#A39E94" font-size="9.5">Stream SSE chunks until [DONE]</text>
+
+    <rect x="276" y="68" width="234" height="44" fill="#161614" stroke="#D47A6A"/>
+    <text x="292" y="87" fill="#D47A6A" font-size="11" font-weight="600">400 / 401 / 403 / 404 / 422</text>
+    <text x="292" y="103" fill="#A39E94" font-size="9.5">Parse error JSON · Fail fast</text>
+
+    <rect x="276" y="122" width="234" height="44" fill="#161614" stroke="#D4A359"/>
+    <text x="292" y="141" fill="#D4A359" font-size="11" font-weight="600">429 Too Many Requests</text>
+    <text x="292" y="157" fill="#A39E94" font-size="9.5">Read Retry-After header + jitter</text>
+
+    <rect x="276" y="172" width="234" height="38" fill="#161614" stroke="#D4A359"/>
+    <text x="292" y="189" fill="#D4A359" font-size="10.5" font-weight="600">500 / 502 / 503 / 504 / Timeout</text>
+    <text x="292" y="203" fill="#A39E94" font-size="9">Exp. backoff (max 2–3 retries)</text>
+
+    <!-- Actions -->
+    <rect x="594" y="14" width="286" height="44" fill="#161614" stroke="#7FB38A"/>
+    <text x="610" y="33" fill="#F2EFE9" font-size="11" font-weight="600">Emit Tokens -&gt; UI State</text>
+    <text x="610" y="49" fill="#7FB38A" font-size="9.5">batch/conflate every 16–32ms</text>
+
+    <rect x="594" y="68" width="286" height="44" fill="#161614" stroke="#D47A6A"/>
+    <text x="610" y="87" fill="#F2EFE9" font-size="11" font-weight="600">DO NOT RETRY</text>
+    <text x="610" y="103" fill="#A39E94" font-size="9.5">Bad key, model, or prompt schema</text>
+
+    <rect x="594" y="122" width="286" height="88" fill="#1E2228" stroke="#D4A359"/>
+    <text x="610" y="144" fill="#F2EFE9" font-size="11" font-weight="600">Safe Pre-Stream Retry Gate</text>
+    <text x="610" y="162" fill="#D4A359" font-size="9.5">IF tokensEmitted == 0:</text>
+    <text x="610" y="178" fill="#B8B3AA" font-size="9.5">delay(retryAfter ?: base * 2^attempt)</text>
+    <text x="610" y="195" fill="#D47A6A" font-size="9.5">ELSE: surface PartialStreamError</text>
+
+    <!-- Mid-stream box -->
+    <rect x="944" y="14" width="300" height="196" fill="#0E0E0D" stroke="#D47A6A" stroke-dasharray="4 3"/>
+    <text x="962" y="38" fill="#D47A6A" font-size="10.5" font-weight="600" letter-spacing="0.8">MID-STREAM DROP RULE</text>
+    <text x="962" y="64" fill="#F2EFE9" font-size="11">Never auto-retry after</text>
+    <text x="962" y="82" fill="#F2EFE9" font-size="11">the first token arrives.</text>
+    <text x="962" y="110" fill="#B8B3AA" font-size="10">• Doubles cost &amp; tokens</text>
+    <text x="962" y="130" fill="#B8B3AA" font-size="10">• Duplicates text in UI</text>
+    <text x="962" y="150" fill="#B8B3AA" font-size="10">• Keep partial text visible</text>
+    <text x="962" y="170" fill="#B8B3AA" font-size="10">• Offer explicit Retry btn</text>
+    <text x="962" y="194" fill="#7FB38A" font-size="9.5">Idempotent UX &gt; silent retry</text>
+
+    <!-- Connectors -->
+    <path d="M 194 94 L 236 94 L 236 36 L 274 36" fill="none" stroke="#7FB38A" stroke-width="1.4" marker-end="url(#e-sage)"/>
+    <line x1="194" y1="98" x2="274" y2="90" stroke="#D47A6A" stroke-width="1.4" marker-end="url(#e-coral)"/>
+    <path d="M 194 112 L 236 112 L 236 144 L 274 144" fill="none" stroke="#D4A359" stroke-width="1.4" marker-end="url(#e-amber)"/>
+    <path d="M 194 122 L 236 122 L 236 191 L 274 191" fill="none" stroke="#D4A359" stroke-width="1.4" marker-end="url(#e-amber)"/>
+
+    <line x1="510" y1="36" x2="592" y2="36" stroke="#7FB38A" stroke-width="1.4" marker-end="url(#e-sage)"/>
+    <line x1="510" y1="90" x2="592" y2="90" stroke="#D47A6A" stroke-width="1.4" marker-end="url(#e-coral)"/>
+    <line x1="510" y1="144" x2="592" y2="144" stroke="#D4A359" stroke-width="1.4" marker-end="url(#e-amber)"/>
+    <line x1="510" y1="191" x2="592" y2="191" stroke="#D4A359" stroke-width="1.4" marker-end="url(#e-amber)"/>
+  </svg>
+</div>
+
+<div class="grid-2 mt-20">
+  <div class="panel">
+    <div class="panel-title">Typed Events &amp; Errors <span class="tag tag-steel">StreamEvent.kt</span></div>
+    <pre class="code"><span class="kw">sealed interface</span> <span class="ty">StreamEvent</span> {
+  <span class="kw">data class</span> <span class="ty">Delta</span>(<span class="kw">val</span> text: <span class="ty">String</span>) : <span class="ty">StreamEvent</span>
+  <span class="kw">data class</span> <span class="ty">Reasoning</span>(<span class="kw">val</span> text: <span class="ty">String</span>) : <span class="ty">StreamEvent</span>
+  <span class="kw">data class</span> <span class="ty">Usage</span>(<span class="kw">val</span> prompt: <span class="ty">Int</span>, <span class="kw">val</span> completion: <span class="ty">Int</span>) : <span class="ty">StreamEvent</span>
+  <span class="kw">data object</span> <span class="ty">Done</span> : <span class="ty">StreamEvent</span>
+}
+
+<span class="kw">sealed class</span> <span class="ty">KoaiHttpException</span>(msg: <span class="ty">String</span>, cause: <span class="ty">Throwable</span>? = <span class="kw">null</span>)
+  : <span class="ty">Exception</span>(msg, cause) {
+  <span class="kw">class</span> <span class="ty">Auth</span>(msg: <span class="ty">String</span>) : <span class="ty">KoaiHttpException</span>(msg)          <span class="cm">// 401/403</span>
+  <span class="kw">class</span> <span class="ty">RateLimit</span>(<span class="kw">val</span> retryAfterMs: <span class="ty">Long</span>?) : <span class="ty">KoaiHttpException</span>(<span class="st">"429"</span>)
+  <span class="kw">class</span> <span class="ty">Http</span>(<span class="kw">val</span> code: <span class="ty">Int</span>, msg: <span class="ty">String</span>) : <span class="ty">KoaiHttpException</span>(msg)
+  <span class="kw">class</span> <span class="ty">Network</span>(cause: <span class="ty">Throwable</span>) : <span class="ty">KoaiHttpException</span>(<span class="st">"I/O"</span>, cause)
+}</pre>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Non-Negotiable Production Checklist <span class="tag tag-sage">6 Rules</span></div>
+    <div class="kv-list">
+      <div class="kv-item"><span class="kv-key">1. One Client</span><span class="kv-val">Share a single <code>OkHttpClient</code> instance so connection pool &amp; TLS sessions stay warm.</span></div>
+      <div class="kv-item"><span class="kv-key">2. Always Close</span><span class="kv-val">Wrap response in <code>response.use { }</code> to prevent socket/FD leaks.</span></div>
+      <div class="kv-item"><span class="kv-key">3. Cancel Cleanly</span><span class="kv-val">Always wire <code>awaitClose { call.cancel() }</code> so navigating away stops billing tokens.</span></div>
+      <div class="kv-item"><span class="kv-key">4. No Body Logging</span><span class="kv-val"><code>Level.BODY</code> deadlocks/buffers SSE and leaks user prompts &amp; keys.</span></div>
+      <div class="kv-item"><span class="kv-key">5. Throttle UI</span><span class="kv-val">Tokens arrive 50–150/sec; accumulate into <code>StringBuilder</code>, emit ~30–60fps.</span></div>
+      <div class="kv-item"><span class="kv-key">6. Key Security</span><span class="kv-val">Never ship production LLM API keys in client APKs; proxy via backend for public apps.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-20">
+  <div class="panel-title">Caller Usage Example (Jetpack Compose / Kotlin CLI) <span class="tag">End-to-End</span></div>
+  <pre class="code"><span class="kw">val</span> text = <span class="ty">StringBuilder</span>()
+openAi.<span class="fn">streamChat</span>(<span class="ty">ChatRequest</span>(model = <span class="st">"gpt-4o-mini"</span>, messages = history))
+  .<span class="fn">retryWhen</span> { cause, attempt -&gt;
+    text.<span class="fn">isEmpty</span>() &amp;&amp; attempt &lt; <span class="st">2</span> &amp;&amp; (cause <span class="kw">is</span> <span class="ty">KoaiHttpException.RateLimit</span> || cause <span class="kw">is</span> <span class="ty">KoaiHttpException.Network</span>)
+      <span class="cm">// delay((cause as? KoaiHttpException.RateLimit)?.retryAfterMs ?: 500L * (1L shl attempt.toInt()))</span>
+  }
+  .<span class="fn">onEach</span> { ev -&gt; <span class="kw">if</span> (ev <span class="kw">is</span> <span class="ty">StreamEvent.Delta</span>) text.<span class="fn">append</span>(ev.text) }
+  .<span class="fn">catch</span> { err -&gt; uiState.<span class="fn">showError</span>(err, partial = text.<span class="fn">toString</span>()) }
+  .<span class="fn">collect</span> { uiState.<span class="fn">render</span>(text.<span class="fn">toString</span>()) }</pre>
+</div>
+
+    <footer class="footer-bar">
+      <span>OKHTTP AI NETWORKING BLUEPRINT</span>
+      <span>agent-from-scratch/KoaiHttp · src/main/kotlin/io/koaihttp/StreamEvent.kt</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "artboards": [
+    {
+      "id": "01-architecture-http-wiring",
+      "name": "01 — Architecture & HTTP Wiring",
+      "width": 1400,
+      "createdAt": 1798821430215,
+      "row": "Architecture & Wire"
+    },
+    {
+      "id": "02-wire-sequence-sse-anatomy",
+      "name": "02 — Wire Sequence & SSE Anatomy",
+      "width": 1400,
+      "column": 2,
+      "createdAt": 1798821430239,
+      "row": "Architecture & Wire"
+    },
+    {
+      "id": "03-okhttpclient-interceptors",
+      "name": "03 — OkHttpClient & Interceptors",
+      "width": 1400,
+      "createdAt": 1798821430254,
+      "row": "Implementation"
+    },
+    {
+      "id": "04-sse-parser-callbackflow",
+      "name": "04 — SSE Parser & callbackFlow",
+      "width": 1400,
+      "column": 2,
+      "createdAt": 1798821430268,
+      "row": "Implementation"
+    },
+    {
+      "id": "05-errors-retry-checklist",
+      "name": "05 — Errors, Retry & Checklist",
+      "width": 1400,
+      "createdAt": 1798821430285,
+      "column": 3,
+      "row": "Implementation"
+    }
+  ]
+}
